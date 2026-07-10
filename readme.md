@@ -8,7 +8,7 @@ I don't think anyone but me will find this useful, but just in case, or for my f
 
 ## DEPENDENCIES
 
-You need `janet` itself, as well as its package manager `jpm`. From `jpm` you need the `spork` package for json parsing:
+You need `janet` itself, as well as its package manager `jpm`. From `jpm` you need the `spork` package for json parsing and http requests:
 
 ```bash
 sudo jpm install spork

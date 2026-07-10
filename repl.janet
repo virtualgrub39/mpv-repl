@@ -94,25 +94,99 @@
 
     result
 )
-(defn display-skip [id] (display-send @["playlist-remove" id]))
+
+(defn display-query [cmd-list]
+    (def id next-request-id)
+    (+= next-request-id 1)
+
+    (def display-reply-chan (ev/chan 1))
+    (put pending-requests id display-reply-chan)
+
+    (def request @{"command" cmd-list "request_id" id})
+    (def bytes (json/encode request))
+    (:write conn (string bytes "\n"))
+
+    (ev/take display-reply-chan)
+)
+
+(defn display-send-batch [cmd-lists] # should be faster for batch-requests? I did not see any improvements though...
+    (def chans @[])
+    (def buf @"")
+
+    (each cmd cmd-lists
+        (def id next-request-id)
+        (+= next-request-id 1)
+
+        (def display-reply-chan (ev/chan 1))
+        (put pending-requests id display-reply-chan)
+        (array/push chans display-reply-chan)
+
+        (def request @{"command" cmd "request_id" id})
+        (buffer/push-string buf (json/encode request))
+        (buffer/push-string buf "\n"))
+
+    (:write conn buf)
+
+    (var final-result "success")
+    (each ch chans
+        (def display-reply (ev/take ch))
+        (def result (get display-reply "error"))
+        (if (not= result "success")
+        (set final-result result)))
+
+    final-result
+)
+
+(defn display-remove [id] (display-send @["playlist-remove" id]))
+(defn display-skip [n] (display-send @["add" "playlist-pos" n]))
 (defn display-clear-queue []
     (def res-1 (display-send @["playlist-clear"]))
     (if (not= res-1 "success")
         res-1
-        (display-skip "current")))
+        (display-remove "current")
+    )
+)
 (defn display-enqueue [path] (display-send @["loadfile" path "append-play"]))
 (defn display-play [path] (display-send @["loadfile" path "replace"]))
+(defn display-pause [val] (display-send @["set_property" "pause" val]))
+(defn display-volume [val] (display-send @["set_property" "volume" val]))
+(defn display-subs [sid] (if (nil? sid)
+    (display-send @["cycle" "sid"])
+    (display-send @["set_property" "sid" sid])
+))
+(defn display-audio [aid] (if (nil? aid)
+    (display-send @["cycle" "aid"])
+    (display-send @["set_property" "aid" aid])
+))
 
 (defn display-enqueue-name [name]
-    (try (do
-        (var result nil)
-        (each file (get available-list name)
-            (set result (display-enqueue (string file-root name "/" file)))
-            (if (not= result "success") (break))
-        )
-        result
-        ) ([_] (print "invalid name; type `list` for list of names"))
+    (try 
+        (do
+        (def files (get available-list name))
+        (if (nil? files) (error "invalid name"))
+        
+        (def cmd-list @[])
+        (each file files
+            (array/push cmd-list @["loadfile" (string file-root name "/" file) "append-play"]))
+        
+        (display-send-batch cmd-list))
+        ([_] (print "invalid name; type `list` for list of names"))
     )
+)
+
+(defn display-query-tracks [track-type labl]
+    (def reply (display-query @["get_property" "track-list"]))
+    (if (= (get reply "error") "success")
+        (let [tracks (get reply "data")]
+            (each track tracks
+                (if (= (get track "type") track-type)
+                    (let [id (get track "id")
+                          lang (get track "lang" "unknown")
+                          title (get track "title" "No Title")
+                          active (if (get track "selected") " *ACTIVE*" "")]
+                        (print (string "  " labl ": " id " [" lang "] - " title active))))))
+        (print "ERR fetching tracks: " (get reply "error")))
+    nil
 )
 
 (defn do-command [command]
@@ -134,9 +208,20 @@
             (display-clear-queue)
             (display-enqueue-name name)
         )
+        ["play-path" path] (display-play path)
         ["enqueue" name] (display-enqueue-name name)
         ["clear"] (display-clear-queue)
-        ["play-path" path] (display-play path)
+        ["pause"] (display-pause true)
+        ["unpause"] (display-pause false)
+        ["volume" val] (display-volume val)
+        ["skip" n] (display-skip n)
+        ["skip"] (display-skip 1)
+        ["subs"] (display-subs nil)
+        ["subs" sid] (display-subs sid)
+        ["audio"] (display-audio nil)
+        ["audio" aid] (display-audio aid)
+        ["query" "subs"] (display-query-tracks "sub" "SID")
+        ["query" "audio"] (display-query-tracks "audio" "AID")
         ["words"] (do
             (print "quit")
             (print "words")
@@ -145,7 +230,14 @@
             (print "play NAME")
             (print "enqueue NAME")
             (print "reload list")
-            (print "list")
+            (print "list [NAME=all]")
+            (print "query subs/audio/video")
+            (print "audio [AID=cycle]")
+            (print "subs [SID=cycle]")
+            (print "skip [COUNT=1]")
+            (print "volume VAL")
+            (print "pause")
+            (print "unpause")
         )
         _ (print "unknown command; type `words` for list of commands")
     )    
