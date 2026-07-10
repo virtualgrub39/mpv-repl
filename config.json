@@ -1,4 +1,5 @@
 {
-    "host": "192.168.50.199",
-    "port": 9000
+    "display-host": "192.168.50.199",
+    "display-port": 9000,
+    "file-root": "http://192.168.50.249/media-json/lowres/"
 }

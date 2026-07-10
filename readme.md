@@ -14,6 +14,14 @@ You need `janet` itself, as well as its package manager `jpm`. From `jpm` you ne
 sudo jpm install spork
 ```
 
+Project itself depends on at two services:
+- MPV IPC unix socket forwarded to TCP (ex. using socat) - the "display" server
+- An http server, doing double-duty:
+1. hosting json autoindexing
+2. hosting video files over http
+
+The hosted directory is expected to have a pretty flat format of `name/name_XX.whatever`. Files can be hosted on the same server, as the display (mpv) server, but in my case it's separate device.
+
 ## USAGE
 
 You must modify [config.json](config.json) to fit your environment.
