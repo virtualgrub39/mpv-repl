@@ -6,6 +6,14 @@
 (var display-host "192.168.50.199")
 (var display-port 9000)
 (var file-root "http://192.168.50.249/media-json/lowres/")
+(defn try-load-config []
+    (if-let [contents (slurp "config.json")] (do
+        (def config (json/decode contents))
+        (set display-host (get config "display-host"))
+        (set display-port (get config "display-port"))
+        (set file-root (get config "file-root"))
+    ))
+)
 
 (var conn nil)
 (def conn-buf @"")
@@ -184,7 +192,11 @@
                           lang (get track "lang" "unknown")
                           title (get track "title" "No Title")
                           active (if (get track "selected") " *ACTIVE*" "")]
-                        (print (string "  " labl ": " id " [" lang "] - " title active))))))
+                        (print (string "  " labl ": " id " [" lang "] - " title active))
+                    )
+                )
+            )
+        )
         (print "ERR fetching tracks: " (get reply "error")))
     nil
 )
@@ -231,7 +243,7 @@
             (print "enqueue NAME")
             (print "reload list")
             (print "list [NAME=all]")
-            (print "query subs/audio/video")
+            (print "query subs/audio")
             (print "audio [AID=cycle]")
             (print "subs [SID=cycle]")
             (print "skip [COUNT=1]")
@@ -284,15 +296,6 @@
         (if (nil? input) (break))
     )
     nil
-)
-
-(defn try-load-config []
-    (if-let [contents (slurp "config.json")] (do
-        (def config (json/decode contents))
-        (set display-host (get config "display-host"))
-        (set display-port (get config "display-port"))
-        (set file-root (get config "file-root"))
-    ))
 )
 
 (defn main [&]
