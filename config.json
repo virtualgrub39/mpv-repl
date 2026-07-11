@@ -1,5 +1,6 @@
 {
-    "display-host": "192.168.50.199",
+    "display-host": "futro-s740.lan",
     "display-port": 9000,
-    "file-root": "http://192.168.50.249/media-json/lowres/"
+    "api-root": "http://optiplex.lan/media-json/lowres/",
+    "file-root": "http://optiplex.lan/media/lowres/"
 }

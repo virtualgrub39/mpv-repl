@@ -3,14 +3,16 @@
 (import spork/json :as json)
 (import spork/http :as http)
 
-(var display-host "192.168.50.199")
+(var display-host "futro-s740.lan")
 (var display-port 9000)
-(var file-root "http://192.168.50.249/media-json/lowres/")
+(var api-root "http://192.168.50.249/media-json/lowres/")
+(var file-root "http://192.168.50.249/media/lowres/")
 (defn try-load-config []
     (if-let [contents (slurp "config.json")] (do
         (def config (json/decode contents))
         (set display-host (get config "display-host"))
         (set display-port (get config "display-port"))
+        (set api-root (get config "api-root"))
         (set file-root (get config "file-root"))
     ))
 )
@@ -52,7 +54,7 @@
 )
 
 (defn fetch-files-for-name [name]
-    (def resp (http/request "GET" (string file-root name "/")))
+    (def resp (http/request "GET" (string api-root name "/")))
     
     (unless (= (resp :status) 200)
         (print "ERR (" name "): " (resp :status))
@@ -64,10 +66,10 @@
 )
 
 (defn fetch-available-list []
-    (prin "Fetching listing from " file-root "... ")
+    (prin "Fetching listing from " api-root "... ")
     (file/flush stdout)
 
-    (def resp (http/request "GET" file-root))
+    (def resp (http/request "GET" api-root))
 
     (unless (= (resp :status) 200)
         (print "ERR: " (resp :status))   
@@ -201,6 +203,20 @@
     nil
 )
 
+(defn display-query-status []
+    (def title-rep (display-query @["get_property" "media-title"]))
+    (def time-rep (display-query @["get_property" "time-pos"]))
+    (def dur-rep (display-query @["get_property" "duration"]))
+    
+    (if (= (get title-rep "error") "success")
+        (let [title (get title-rep "data" "Unknown")
+              curr (math/floor (get time-rep "data" 0))
+              total (math/floor (get dur-rep "data" 0))]
+            (print (string "Playing: " title " [" (string curr) "s / " (string total) "s]")))
+        (print "Nothing currently playing."))
+    nil
+)
+
 (defn do-command [command]
     (def parts (string/split " " (string/trim command)))
 
@@ -234,6 +250,7 @@
         ["audio" aid] (display-audio aid)
         ["query" "subs"] (display-query-tracks "sub" "SID")
         ["query" "audio"] (display-query-tracks "audio" "AID")
+        ["status"] (display-query-status)
         ["words"] (do
             (print "quit")
             (print "words")
@@ -250,6 +267,7 @@
             (print "volume VAL")
             (print "pause")
             (print "unpause")
+            (print "status")
         )
         _ (print "unknown command; type `words` for list of commands")
     )    
